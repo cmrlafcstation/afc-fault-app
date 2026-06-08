@@ -1,0 +1,274 @@
+import streamlit as st
+from datetime import datetime
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+
+# ---------------------------------------------------
+# GOOGLE SHEET CONNECTION
+# ---------------------------------------------------
+
+scope = [
+    "https://spreadsheets.google.com/feeds",
+    "https://www.googleapis.com/auth/drive"
+]
+
+creds = ServiceAccountCredentials.from_json_keyfile_name(
+    "service_account.json",
+    scope
+)
+
+client = gspread.authorize(creds)
+
+sheet = client.open("AFC_Issue_Log").sheet1
+
+# ---------------------------------------------------
+# APP TITLE
+# ---------------------------------------------------
+
+st.title("AFC Fault Management System")
+
+# ---------------------------------------------------
+# DATE & TIME
+# ---------------------------------------------------
+
+date = datetime.now().strftime("%d-%m-%Y")
+reported_time = datetime.now().strftime("%H:%M")
+
+st.write("Date:", date)
+st.write("Reported Time:", reported_time)
+
+# ---------------------------------------------------
+# ZONE & STATION
+# ---------------------------------------------------
+
+stations = {
+
+    "Zone 1": [
+        "SSI - EKKATTUTHANGAL",
+        "SAN - ASHOK NAGAR",
+        "SVA - VADAPALANI",
+        "SAR - ARUMBAKKAM",
+        "SCM - CMBT",
+        "SKO - KOYAMBEDU",
+        "STI - THIRUMANGALAM",
+        "SAT - ANNA NAGAR TOWER",
+        "SAE - ANNA NAGAR EAST",
+        "SSN - SHENOY NAGAR",
+        "SPC - PACHIAPPAS COLLEGE",
+        "SKM - KILPAUK",
+        "SNP - NEHRU PARK",
+        "SEG - EGMORE",
+        "SMM - ST THOMAS MOUNT"
+    ],
+
+    "Zone 2": [
+        "SAP - AIRPORT",
+        "SME - MEENAMBAKKAM",
+        "SOT - NANGANALLUR ROAD",
+        "SAL - ALANDUR",
+        "SGU - GUINDY",
+        "SLM - LITTLE MOUNT",
+        "SSA - SAIDAPET",
+        "SCR - NANDANAM",
+        "STE - THENAMPET",
+        "SGM - AG DMS",
+        "STL - THOUSAND LIGHT",
+        "SLI - LIC",
+        "SGE - GOVERNMENT ESTATE"
+    ],
+
+    "Zone 3": [
+        "SCC - CENTRAL",
+        "SHC - HIGH COURT",
+        "SMA - MANNADI",
+        "SWA - WASHERMENPET",
+        "STC - THYAGARAYA COLLEGE",
+        "STR - TONDIARPET",
+        "SNW - NEW WASHERMENPET",
+        "STG - TOLL GATE",
+        "SKP - KALADIPET",
+        "STT - THIRUVOTRIYUR THERADI",
+        "STV - THIRUVOTRIYUR",
+        "SWN - WIMCO NAGAR",
+        "SWD - WIMCO NAGAR DEPOT"
+    ]
+}
+
+zone = st.selectbox(
+    "Zone",
+    list(stations.keys())
+)
+
+station = st.selectbox(
+    "Station",
+    stations[zone]
+)
+
+station_code = station.split(" - ")[0]
+station_name = station.split(" - ")[1]
+
+st.write("Station Code:", station_code)
+st.write("Station Name:", station_name)
+
+# ---------------------------------------------------
+# TICKET ID GENERATION
+# ---------------------------------------------------
+
+rows = sheet.get_all_records()
+
+today_sheet = datetime.now().strftime("%d-%m-%Y")
+today_ticket = datetime.now().strftime("%Y/%m/%d")
+
+count = 0
+
+for row in rows:
+    if (
+        str(row["Date"]) == today_sheet
+        and str(row["Station Code"]) == station_code
+    ):
+        count += 1
+
+serial_no = count + 1
+
+ticket_id = f"{today_ticket}/{station_code}/{serial_no}"
+
+st.write("Ticket ID:", ticket_id)
+
+# ---------------------------------------------------
+# EQUIPMENT TYPE & NAME
+# ---------------------------------------------------
+
+equipment_master = {
+
+    "NCMC": [
+        "Printer",
+        "EDC Device",
+        "EDC Device Base",
+        "POS Device",
+        "POS Device and Base",
+        "Ticket Reader",
+        "Cash Counter",
+        "Barcode Scanner",
+        "Passenger Display Unit",
+        "Charger Adapter",
+        "Counter Communication Set",
+        "Adapter",
+        "Charger",
+        "Other"
+    ],
+
+    "PQR": [
+        "Touch Display",
+        "QR Printer",
+        "QR Scanner",
+        "Cash Counter",
+        "Adapter",
+        "Charger",
+        "Other"
+    ],
+
+    "AG Gate": [
+        "Gear",
+        "Flap",
+        "FEIG Reader",
+        "QR Scanner",
+        "Raspberry Pi",
+        "End Display",
+        "PIDM",
+        "Display PCB",
+        "R/W Antenna",
+        "Motor",
+        "Other"
+    ],
+
+    "Parking": [
+        "Evolute Device",
+        "Charger",
+        "Other"
+    ]
+}
+
+equipment_type = st.selectbox(
+    "Equipment Type",
+    list(equipment_master.keys())
+)
+
+equipment_name = st.selectbox(
+    "Equipment Name",
+    equipment_master[equipment_type]
+)
+
+# ---------------------------------------------------
+# FAULT DETAILS
+# ---------------------------------------------------
+
+fault_description = st.text_input(
+    "Fault Description & Code"
+)
+
+actual_issue = st.text_area(
+    "Actual Issue"
+)
+
+action_taken = st.text_area(
+    "Action Taken"
+)
+
+status = st.selectbox(
+    "Status",
+    ["Open", "Pending", "Closed"]
+)
+
+if_no_reason = st.text_area(
+    "If No Reason"
+)
+
+dependency = st.text_input(
+    "Dependency"
+)
+
+spare_requirement = st.text_input(
+    "Spare Requirement"
+)
+
+remark = st.text_area(
+    "Remark"
+)
+
+# ---------------------------------------------------
+# END TIME
+# ---------------------------------------------------
+
+end_time = ""
+
+if status == "Closed":
+    end_time = datetime.now().strftime("%H:%M")
+    st.write("End Time:", end_time)
+
+# ---------------------------------------------------
+# SUBMIT
+# ---------------------------------------------------
+
+if st.button("Submit"):
+
+    sheet.append_row([
+        ticket_id,
+        date,
+        reported_time,
+        zone,
+        station_code,
+        station_name,
+        equipment_type,
+        equipment_name,
+        fault_description,
+        actual_issue,
+        action_taken,
+        status,
+        if_no_reason,
+        dependency,
+        spare_requirement,
+        remark,
+        end_time
+    ])
+
+    st.success("Fault Logged Successfully")  
